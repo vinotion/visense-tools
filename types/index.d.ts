@@ -9,8 +9,15 @@ declare module "visense-tools" {
         port: number;
     }
 
+    interface TlsOptions {
+        /** Trusted CA certificate(s) in PEM format; replaces the system trust store. */
+        ca?: string | Buffer | Array<string | Buffer>;
+        /** Disable certificate verification. NOT recommended; mutually exclusive with `ca`. */
+        insecure?: boolean;
+    }
+
     class Authentication {
-        constructor(socketAddress: SocketAddress, useSsl: boolean);
+        constructor(socketAddress: SocketAddress, useSsl: boolean, timeout?: number, tlsOptions?: TlsOptions);
 
         signIn(credentials: Credentials): Promise<void>;
         signOut(): Promise<void>;
@@ -21,7 +28,7 @@ declare module "visense-tools" {
     }
 
     class ConfigurationAdapter {
-        constructor(socketAddress: SocketAddress, useSsl: boolean, sessionToken: string);
+        constructor(socketAddress: SocketAddress, useSsl: boolean, sessionToken: string, timeout?: number, tlsOptions?: TlsOptions);
 
         getParameter(name: string): Promise<string>;
         setParameter(name: string, value: string): Promise<string>;
@@ -32,7 +39,7 @@ declare module "visense-tools" {
     }
 
     class ViSenseSystem {
-        constructor(socketAddress: SocketAddress, useSsl: boolean, sessionToken: string, id: string);
+        constructor(socketAddress: SocketAddress, useSsl: boolean, sessionToken: string, id?: string, timeout?: number, tlsOptions?: TlsOptions);
 
         getId(): string;
         getProductName(): Promise<string>;
@@ -42,7 +49,7 @@ declare module "visense-tools" {
 
 
     class WebSocketConnection {
-        constructor(socketAddress: SocketAddress, useSsl: boolean, apiPath: string, sessionToken: string);
+        constructor(socketAddress: SocketAddress, useSsl: boolean, apiPath: string, sessionToken: string, tlsOptions?: TlsOptions);
 
         open(): Promise<void>;
         close(): Promise<void>;

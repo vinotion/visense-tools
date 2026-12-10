@@ -21,6 +21,34 @@ This software is licensed under the MIT license.
 This library runs a major version number identical to the version number of the API it is compatible with.
 I.e. visense-tools v1.x and v2.x are to be used for ViSense v1.x and v2.x devices, respectively.
 
+## TLS certificate verification
+
+When SSL is enabled, the system's TLS certificate is verified for every HTTPS and
+ WebSocket connection, and the connection is refused if verification fails. The certificate
+ must chain to a trusted CA and its subject alternative names must include the IP-address
+ used to connect.
+
+All classes accept an optional trailing `tlsOptions` argument:
+
+* `ca`: trusted CA certificate(s) in PEM format (string, Buffer or array). Use this for
+  systems with a certificate issued by a private CA, or pass the system's own self-signed
+  certificate to trust exactly that certificate. Replaces the system trust store.
+* `insecure`: set to `true` to disable certificate verification. This is NOT recommended:
+  anyone able to impersonate the system on the network receives the credentials and session
+  token. Cannot be combined with `ca`.
+
+```js
+const fs = require('fs');
+const { Authentication } = require('visense-tools');
+
+const auth = Authentication({ ip: '192.168.0.100', port: 443 }, true, 500, { ca: fs.readFileSync('visense-ca.pem') });
+```
+
+The command-line utilities offer the same choices via `--ca <file>` and `--insecure`.
+
+**Note:** versions up to and including 2.4.0 did not verify certificates. Connections to
+ systems whose certificate is not trusted now fail; supply `ca` (preferred) or `insecure`.
+
 ## Command-line utilities
 
 A set of command-line tools in the `bin/` directory makes use of ViSense tools easy.
@@ -44,6 +72,8 @@ Use `visense-authentication` to acquire/free a session token.
     --sessionToken <sessionToken>  Session token (mandatory for command signOut)
     --timeout <ms>                 HTTP request timeout in milliseconds (default: 500)
     --no-ssl                       Disable usage of SSL; i.e. assume plain HTTP
+    --ca <file>                    Trusted CA certificate (PEM) used to verify the system certificate
+    --insecure                     Disable TLS certificate verification (NOT recommended)
 ```
 
 For example:
@@ -74,6 +104,8 @@ Use `visense-systeminfo` to list some basic information of a ViSense system.
     --password <password>  Password
     --timeout <ms>         HTTP request timeout in milliseconds (default: 500)
     --no-ssl               Disable usage of SSL; i.e. assume plain HTTP
+    --ca <file>            Trusted CA certificate (PEM) used to verify the system certificate
+    --insecure             Disable TLS certificate verification (NOT recommended)
 ```
 
 For example:
