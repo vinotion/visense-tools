@@ -29,7 +29,7 @@ A set of command-line tools in the `bin/` directory makes use of ViSense tools e
 
 Use `visense-authentication` to acquire/free a session token.
 
-```
+```text
   Usage: visense-authentication [options]
 
   Options:
@@ -48,21 +48,20 @@ Use `visense-authentication` to acquire/free a session token.
 
 For example:
 
+```sh
+$ visense-authentication --ip '192.168.0.100' --command 'signIn' --username 'admin' --password 'MyPassword'
+5e23e335-3689-47e8-9b58-f547bc8e84b0
 ```
- $ visense-authentication --ip '192.168.0.100' --command 'signIn' --username 'admin' --password 'MyPassword'
 
- 5e23e335-3689-47e8-9b58-f547bc8e84b0
-```
-
-```
- $ visense-authentication --ip '192.168.0.100' --command 'signOut' --clientToken '5e23e335-3689-47e8-9b58-f547bc8e84b0'
+```sh
+$ visense-authentication --ip '192.168.0.100' --command 'signOut' --clientToken '5e23e335-3689-47e8-9b58-f547bc8e84b0'
 ```
 
 ### visense-systeminfo
 
 Use `visense-systeminfo` to list some basic information of a ViSense system.
 
-```
+```text
   Usage: visense-systeminfo [options]
 
   Options:
@@ -79,8 +78,8 @@ Use `visense-systeminfo` to list some basic information of a ViSense system.
 
 For example:
 
-```
- $ visense-systeminfo --ip '192.168.0.100' --username 'admin' --password 'MyPassword'
+```sh
+$ visense-systeminfo --ip '192.168.0.100' --username 'admin' --password 'MyPassword'
 
  ViSense system information:
  ---------------------------
