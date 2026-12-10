@@ -28,14 +28,21 @@ When SSL is enabled, the system's TLS certificate is verified for every HTTPS an
  must chain to a trusted CA and its subject alternative names must include the IP-address
  used to connect.
 
-All classes accept an optional trailing `tlsOptions` argument:
+All classes accept an optional trailing `tlsOptions` argument (ignored when `useSsl` is `false`):
 
-* `ca`: trusted CA certificate(s) in PEM format (string, Buffer or array). Use this for
-  systems with a certificate issued by a private CA, or pass the system's own self-signed
-  certificate to trust exactly that certificate. Replaces the system trust store.
+* `Authentication(socketAddress, useSsl, timeout, tlsOptions)`
+* `ConfigurationAdapter(socketAddress, useSsl, sessionToken, timeout, tlsOptions)`
+* `ViSenseSystem(socketAddress, useSsl, sessionToken, id, timeout, tlsOptions)`
+* `WebSocketConnection(socketAddress, useSsl, apiPath, sessionToken, tlsOptions)`
+
+Supported `tlsOptions` properties:
+
+* `ca`: trusted CA certificate(s) in PEM format (non-empty string, Buffer or array). Use
+  this for systems with a certificate issued by a private CA, or pass the system's own
+  self-signed certificate to trust exactly that certificate. Replaces the system trust store.
 * `insecure`: set to `true` to disable certificate verification. This is NOT recommended:
   anyone able to impersonate the system on the network receives the credentials and session
-  token. Cannot be combined with `ca`.
+  token. Cannot be combined with `ca: ...`.
 
 ```js
 const fs = require('fs');
@@ -47,7 +54,8 @@ const auth = Authentication({ ip: '192.168.0.100', port: 443 }, true, 500, { ca:
 The command-line utilities offer the same choices via `--ca <file>` and `--insecure`.
 
 **Note:** versions up to and including 2.4.0 did not verify certificates. Connections to
- systems whose certificate is not trusted now fail; supply `ca` (preferred) or `insecure`.
+ systems whose certificate is not trusted now fail; supply `ca` (preferred), pass
+ `insecure: true`, or pin `~2.4.0` until certificates are configured.
 
 ## Command-line utilities
 
@@ -62,14 +70,14 @@ Use `visense-authentication` to acquire/free a session token.
 
   Options:
 
-    -h, --help                     output usage information
+    -h, --help                     display help for command
     -V, --version                  output the version number
     --ip <ip>                      IP-address
-    --port <port>                  Port number (default: 80)
-    --command <signIn|signOut>     Authentication command to be executed.
-    --username <username>          Username (mandatory for command signIn)
-    --password <password>          Password (mandatory for command signIn)
-    --sessionToken <sessionToken>  Session token (mandatory for command signOut)
+    --port <port>                  Port number (default: 443)
+    --command <SignIn|SignOut>     Authentication command to be executed.
+    --username <username>          Username (mandatory for command SignIn)
+    --password <password>          Password (mandatory for command SignIn)
+    --sessionToken <sessionToken>  Session token (mandatory for command SignOut)
     --timeout <ms>                 HTTP request timeout in milliseconds (default: 500)
     --no-ssl                       Disable usage of SSL; i.e. assume plain HTTP
     --ca <file>                    Trusted CA certificate (PEM) used to verify the system certificate
@@ -79,12 +87,12 @@ Use `visense-authentication` to acquire/free a session token.
 For example:
 
 ```sh
-$ visense-authentication --ip '192.168.0.100' --command 'signIn' --username 'admin' --password 'MyPassword'
+$ visense-authentication --ip '192.168.0.100' --command 'SignIn' --username 'admin' --password 'MyPassword'
 5e23e335-3689-47e8-9b58-f547bc8e84b0
 ```
 
 ```sh
-$ visense-authentication --ip '192.168.0.100' --command 'signOut' --clientToken '5e23e335-3689-47e8-9b58-f547bc8e84b0'
+$ visense-authentication --ip '192.168.0.100' --command 'SignOut' --sessionToken '5e23e335-3689-47e8-9b58-f547bc8e84b0'
 ```
 
 ### visense-systeminfo
@@ -96,10 +104,10 @@ Use `visense-systeminfo` to list some basic information of a ViSense system.
 
   Options:
 
-    -h, --help             output usage information
+    -h, --help             display help for command
     -V, --version          output the version number
     --ip <ip>              IP-address
-    --port <port>          Port number (default: 80)
+    --port <port>          Port number (default: 443)
     --username <username>  Username
     --password <password>  Password
     --timeout <ms>         HTTP request timeout in milliseconds (default: 500)
