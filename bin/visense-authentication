@@ -4,9 +4,9 @@
 
 const version = require('../package.json').version;
 
-const fs             = require('fs'),
-      program        = require('commander').program,
-      Authentication = require('../lib/authentication.js');
+const program        = require('commander').program,
+      Authentication = require('../lib/authentication.js'),
+      tlsUtils       = require('../lib/tls-options.js');
 
 
 // Define command-line arguments.
@@ -53,25 +53,12 @@ function checkCommandLineArguments() {
     throw new Error('Command-line argument \'timeout\' must be a positive number of milliseconds.');
   }
 
-  if (options.ca && options.insecure) {
+  try {
+    tlsUtils.checkCliTlsOptions(options);
+  } catch (error) {
     program.outputHelp({error: true});
-    throw new Error('Command-line arguments \'ca\' and \'insecure\' are mutually exclusive.');
+    throw error;
   }
-
-  if (!options.ssl && (options.ca || options.insecure)) {
-    program.outputHelp({error: true});
-    throw new Error('Command-line arguments \'ca\' and \'insecure\' cannot be combined with \'no-ssl\'.');
-  }
-}
-
-
-function getTlsOptions() {
-  if (options.insecure) {
-    console.error('Warning: TLS certificate verification is disabled; credentials and session tokens can be intercepted.');
-    return { insecure: true };
-  }
-
-  return options.ca ? { ca: fs.readFileSync(options.ca) } : undefined;
 }
 
 
@@ -87,7 +74,7 @@ try {
 
   const timeout = (typeof options.timeout !== 'undefined') ? Number(options.timeout) : undefined;
 
-  let authentication = Authentication({ ip: options.ip, port: Number(options.port) }, options.ssl, timeout, getTlsOptions());
+  let authentication = Authentication({ ip: options.ip, port: Number(options.port) }, options.ssl, timeout, tlsUtils.fromCliOptions(options));
 
   // Process authentication command
   switch (options.command) {
