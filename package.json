@@ -1,6 +1,6 @@
 {
   "name": "visense-tools",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "description": "ViSense API tools",
   "author": "ViNotion B.V. <github@vinotion.nl>",
   "homepage": "http://www.vinotion.nl",
@@ -17,7 +17,7 @@
   "types": "./types/index.d.ts",
   "dependencies": {
     "commander": "~15.x",
-    "got": "^16.2.0",
+    "got": "^16.3.1",
     "validator": "~13.x",
     "ws": "~8.x"
   },
