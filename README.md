@@ -77,7 +77,7 @@ Options:
   --password <password>          Password (mandatory for command SignIn)
   --sessionToken <sessionToken>  Session token (mandatory for command SignOut)
   --timeout <ms>                 HTTP request timeout in milliseconds (default:
-                                 500)
+                                 1000)
   --no-ssl                       Disable usage of SSL; i.e. assume plain HTTP
   --ca <file>                    Trusted CA certificate (PEM) used to verify the
                                  system certificate
@@ -110,7 +110,7 @@ Options:
   --port <port>          Port number (default: 443)
   --username <username>  Username
   --password <password>  Password
-  --timeout <ms>         HTTP request timeout in milliseconds (default: 500)
+  --timeout <ms>         HTTP request timeout in milliseconds (default: 1000)
   --no-ssl               Disable usage of SSL; i.e. assume plain HTTP
   --ca <file>            Trusted CA certificate (PEM) used to verify the system
                          certificate

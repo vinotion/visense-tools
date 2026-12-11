@@ -6,6 +6,7 @@ const version = require('../package.json').version;
 
 const { program, Option } = require('commander'),
       Authentication      = require('../lib/authentication.js'),
+      checkUtils          = require('../lib/check-utils.js'),
       cliOptions          = require('../lib/cli-options.js'),
       tlsUtils            = require('../lib/tls-options.js');
 
@@ -19,7 +20,7 @@ program
   .option('--username <username>', 'Username (mandatory for command SignIn)')
   .option('--password <password>', 'Password (mandatory for command SignIn)')
   .option('--sessionToken <sessionToken>', 'Session token (mandatory for command SignOut)')
-  .option('--timeout <ms>', 'HTTP request timeout in milliseconds (default: 500)', cliOptions.parseTimeout)
+  .option('--timeout <ms>', 'HTTP request timeout in milliseconds (default: ' + checkUtils.DEFAULT_TIMEOUT + ')', cliOptions.parseTimeout)
   .option('--no-ssl', 'Disable usage of SSL; i.e. assume plain HTTP')
   .option('--ca <file>', 'Trusted CA certificate (PEM) used to verify the system certificate')
   .option('--insecure', 'Disable TLS certificate verification (NOT recommended)')

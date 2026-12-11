@@ -111,7 +111,7 @@ QUnit.module('Command-line session handling', (hooks) => {
     const result = await runCli('visense-systeminfo', infoArgs());
     assert.strictEqual(result.code, 0, 'Exit code 0');
     assert.true(/Product name\s+: dummy-value/.test(result.stdout), 'System information printed');
-    assert.strictEqual(requests[requests.length - 1], 'SignOut', 'Session token freed');
+    assert.strictEqual(requests.filter((command) => command === 'SignOut').length, 1, 'Session token freed');
   });
 
   test('visense-systeminfo signs out when a query fails', async (assert) => {
@@ -119,7 +119,7 @@ QUnit.module('Command-line session handling', (hooks) => {
     const result = await runCli('visense-systeminfo', infoArgs());
     assert.strictEqual(result.code, 1, 'Exit code 1');
     assert.true(/Error:/.test(result.stderr), 'Error printed');
-    assert.strictEqual(requests[requests.length - 1], 'SignOut', 'Session token freed');
+    assert.strictEqual(requests.filter((command) => command === 'SignOut').length, 1, 'Session token freed');
   });
 
   test('visense-authentication fails when sign in returns no session token', async (assert) => {
