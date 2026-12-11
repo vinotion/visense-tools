@@ -24,19 +24,22 @@
     "ws": "~8.x"
   },
   "devDependencies": {
-    "qunit": "~3.x"
+    "@types/node": "~22.20.7",
+    "qunit": "~3.x",
+    "tsd": "~0.33.0"
   },
   "files": [
     "index.js",
     "lib/",
     "bin/",
-    "types/"
+    "types/index.d.ts"
   ],
   "bin": {
     "visense-authentication": "./bin/visense-authentication",
     "visense-systeminfo": "./bin/visense-systeminfo"
   },
   "scripts": {
-    "test": "qunit tests/"
+    "test": "qunit tests/ && tsd",
+    "test:types": "tsd"
   }
 }
