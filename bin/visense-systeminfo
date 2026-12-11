@@ -56,10 +56,10 @@ try {
                          system.getConnectionStatus() ]).then((results) => {
       console.log('ViSense system information:');
       console.log('---------------------------');
-      console.log('ID                : ' + system.getId());
-      console.log('Product name      : ' + results[0]);
-      console.log('Service tag       : ' + results[1]);
-      console.log('Connection status : ' + results[2]);
+      console.log('ID                      : ' + system.getId());
+      console.log('Product name            : ' + results[0]);
+      console.log('Service tag             : ' + results[1]);
+      console.log('Connection status (ch0) : ' + results[2]);
     }).finally(() => authentication.signOut());
   }).catch(cliOptions.handleError);
 } catch (error) {

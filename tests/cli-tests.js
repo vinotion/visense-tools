@@ -111,6 +111,7 @@ QUnit.module('Command-line session handling', (hooks) => {
     const result = await runCli('visense-systeminfo', infoArgs());
     assert.strictEqual(result.code, 0, 'Exit code 0');
     assert.true(/Product name\s+: dummy-value/.test(result.stdout), 'System information printed');
+    assert.true(/Connection status \(ch0\)\s+: dummy-state/.test(result.stdout), 'Connection status of channel 0 printed');
     assert.strictEqual(requests.filter((command) => command === 'SignOut').length, 1, 'Session token freed');
   });
 

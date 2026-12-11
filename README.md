@@ -99,7 +99,7 @@ $ visense-authentication --ip '192.168.0.100' --command 'SignOut' --sessionToken
 
 ### visense-systeminfo
 
-Use `visense-systeminfo` to list some basic information of a ViSense system.
+Use `visense-systeminfo` to list some basic information of a ViSense system. The connection status is reported for video channel 0 only.
 
 ```text
 Usage: visense-systeminfo [options]
@@ -124,8 +124,8 @@ For example:
 $ visense-systeminfo --ip '192.168.0.100' --username 'admin' --password 'MyPassword'
 ViSense system information:
 ---------------------------
-ID                : 192.168.0.100
-Product name      : ViSense CrowdDynamics
-Service tag       : D34DB33F
-Connection status : Video connection established.
+ID                      : 192.168.0.100
+Product name            : ViSense CrowdDynamics
+Service tag             : D34DB33F
+Connection status (ch0) : VIDEO_CONNECTED;Video connection established.
 ```

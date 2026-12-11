@@ -151,3 +151,60 @@ test('getConnectionStatus function', (assert) => {
     return (typeof x.getConnectionStatus().catch(() => {}) === 'object');
   })(), 'Valid function call');
 });
+
+
+// --------------------------------------------------------------------------------------
+QUnit.module('ViSenseSystem queries', (hooks) => {
+  const http     = require('http'),
+        { once } = require('events');
+
+  // Json-Value-v1 responses as returned by a ViSense system; unknown entities yield an
+  //  empty data array.
+  const RESPONSES = {
+    'Application/Services/Device/ProductName':
+      { Data: ['Application', { Services: { Device: { ProductName: 'ViSense' } } }] },
+    'Application/Services/Device/ServiceTag':
+      { Data: ['Application', { Services: { Device: { ServiceTag: 'D34DB33F' } } }] },
+    'Application/Channel/0/Video/Capture/Reader/ConnectionStatus':
+      { Data: ['Application', { Channel: { 0: { Video: { Capture: { Reader: { ConnectionStatus: {
+        State: 'VIDEO_CONNECTED;Video connection established.', Time: '2026-11-27T16:28:40.709Z' } } } } } } }] }
+  };
+
+  let server, address, selects;
+
+  hooks.before(async () => {
+    server = http.createServer((req, res) => {
+      const select = new URL(req.url, 'http://localhost').searchParams.get('Select');
+      selects.push(select);
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify(RESPONSES[select] || { Data: [] }));
+    });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    address = { ip: '127.0.0.1', port: server.address().port };
+  });
+
+  hooks.beforeEach(() => {
+    selects = [];
+  });
+
+  hooks.after(async () => {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  test('System information is extracted from the responses', async (assert) => {
+    const x = ViSenseSystem(address, false, 'dummy');
+    assert.strictEqual(await x.getProductName(), 'ViSense', 'Product name');
+    assert.strictEqual(await x.getServiceTag(), 'D34DB33F', 'Service tag');
+    assert.strictEqual(await x.getConnectionStatus(), 'VIDEO_CONNECTED;Video connection established.', 'Connection status (unmodified)');
+    assert.strictEqual(selects[2], 'Application/Channel/0/Video/Capture/Reader/ConnectionStatus', 'Connection status of channel 0 is queried');
+  });
+
+  test('An empty data response rejects with a descriptive error', async (assert) => {
+    const ConfigurationAdapter = require('../lib/configuration-adapter');
+    const x = ConfigurationAdapter(address, false, 'dummy');
+    await assert.rejects(x.getParameter('Unknown/Parameter'), /No entity found matching 'Unknown\/Parameter'/, 'Parameter');
+    await assert.rejects(x.getSignal('Unknown/Signal'), /No entity found matching 'Unknown\/Signal'/, 'Signal');
+  });
+});
