@@ -13,17 +13,25 @@
     "type": "git",
     "url": "https://github.com/vinotion/visense-tools.git"
   },
+  "engines": {
+    "node": ">=22"
+  },
   "main": "index.js",
   "types": "./types/index.d.ts",
   "dependencies": {
     "commander": "~15.x",
     "got": "^16.3.1",
-    "validator": "~13.x",
     "ws": "~8.x"
   },
   "devDependencies": {
     "qunit": "~3.x"
   },
+  "files": [
+    "index.js",
+    "lib/",
+    "bin/",
+    "types/"
+  ],
   "bin": {
     "visense-authentication": "./bin/visense-authentication",
     "visense-systeminfo": "./bin/visense-systeminfo"
