@@ -1,0 +1,172 @@
+#!/usr/bin/env node
+
+'use strict';
+
+const version = require('../package.json').version;
+
+const { program }         = require('commander'),
+      Authentication      = require('../lib/authentication.js'),
+      WebSocketConnection = require('../lib/websocket-connection.js'),
+      checkUtils          = require('../lib/check-utils.js'),
+      cliOptions          = require('../lib/cli-options.js'),
+      tlsUtils            = require('../lib/tls-options.js');
+
+const API_PATH        = '/api/v2/data/diagnostics';
+const DAY             = 24 * 60 * 60 * 1000;
+const VERIFY_INTERVAL = 5 * 60 * 1000;
+const REPLY_TIMEOUT   = 5000;
+
+
+// Define command-line arguments.
+program
+  .version(version)
+  .description('Print system diagnostics packets as JSON lines (one packet per line).')
+  .requiredOption('--ip <ip>', 'IP-address')
+  .option('--port <port>', 'Port number', cliOptions.parsePort, 443)
+  .requiredOption('--username <username>', 'Username')
+  .requiredOption('--password <password>', 'Password')
+  .requiredOption('--days <days>', 'Number of days of diagnostics history to load', cliOptions.parseDays)
+  .option('--live', 'Keep listening for new diagnostics data after loading the history (stop with Ctrl+C)')
+  .option('--timeout <ms>', 'HTTP request timeout in milliseconds (default: ' + checkUtils.DEFAULT_TIMEOUT + ')', cliOptions.parseTimeout)
+  .option('--no-ssl', 'Disable usage of SSL; i.e. assume plain HTTP')
+  .option('--ca <file>', 'Trusted CA certificate (PEM) used to verify the system certificate')
+  .option('--insecure', 'Disable TLS certificate verification (NOT recommended)')
+  .parse(process.argv);
+
+const options = program.opts();
+
+
+function checkCommandLineArguments() {
+  try {
+    tlsUtils.checkCliTlsOptions(options);
+  } catch (error) {
+    program.outputHelp({error: true});
+    throw error;
+  }
+}
+
+
+function setQuery(reference, select) {
+  return JSON.stringify({ Reference: reference, Command: { Set: { Select: select, Filter: 'parameter' } } });
+}
+
+
+function parseMessage(data) {
+  return JSON.parse(data.toString());
+}
+
+
+/**
+ * Configure the diagnostics API data selection, and wait for the system to confirm it.
+ *
+ * Without --live, the history up to now is requested in non-blocking mode: the system ends
+ *  the stream with an end-of-stream message once all data is sent. With --live, the data
+ *  selection has no end time (blocking mode), so new data keeps flowing after the history.
+ */
+async function configure(connection) {
+  const now = Date.now();
+  const select = {
+    'Channel/Parameter/Enabled':      true,
+    'Channel/Parameter/TimeStart':    new Date(Math.max(0, now - (options.days * DAY))).toISOString(),
+    'Channel/Parameter/BlockingMode': options.live ? 'Blocking' : 'Non-blocking',
+    ...(options.live ? {} : { 'Channel/Parameter/TimeStop': new Date(now).toISOString() })
+  };
+
+  let reply = null;
+  await connection.send(setQuery('Config', select), (data) => {
+    const message = parseMessage(data);
+    if (message.Reference === 'Config') {
+      reply = message;
+    }
+    return (reply !== null);
+  }, REPLY_TIMEOUT);
+
+  if (reply === null) {
+    throw new Error('No reply to the diagnostics configuration query.');
+  }
+  if (reply.Message && reply.Message.Error) {
+    throw new Error('Diagnostics configuration query failed: ' + reply.Message.Error);
+  }
+}
+
+
+/**
+ * Start streaming and print each diagnostics packet as a single JSON line. Resolves at the
+ *  end-of-stream message.
+ */
+function stream(connection) {
+  return connection.send(setQuery('Stream', { Stream: true }), (data) => {
+    const message = parseMessage(data);
+    if (message.Packet) {
+      console.log(JSON.stringify(message.Packet));
+    } else if (message.Message && message.Message.Error) {
+      throw new Error('Diagnostics stream failed: ' + message.Message.Error);
+    }
+
+    return Boolean(message.Message && (message.Message.Code === 'EOS'));
+  });
+}
+
+
+async function run() {
+  checkCommandLineArguments();
+
+  const socketAddress = { ip: options.ip, port: options.port };
+  const tlsOptions = tlsUtils.fromCliOptions(options);
+
+  const authentication = Authentication(socketAddress, options.ssl, options.timeout, tlsOptions);
+  await authentication.signIn({ username: options.username, password: options.password });
+  if (authentication.getSessionToken() === '') {
+    throw new Error('Sign in failed: no session token received.');
+  }
+
+  const connection = WebSocketConnection(socketAddress, options.ssl, API_PATH, authentication.getSessionToken(), tlsOptions);
+
+  let stopped = false;
+  let failure = null;
+  const closeConnection = () => {
+    try {
+      connection.close().catch(() => {});
+    } catch (error) {
+      // Not opened, or already closed.
+    }
+  };
+  const stop = () => {
+    stopped = true;
+    closeConnection();
+  };
+
+  // Keep the session token valid while listening for a long time.
+  const keepAlive = setInterval(() => {
+    authentication.verify().catch((error) => {
+      failure = failure || error;
+      closeConnection();
+    });
+  }, VERIFY_INTERVAL);
+
+  process.on('SIGINT', stop);
+  process.on('SIGTERM', stop);
+
+  try {
+    await connection.open();
+    await configure(connection);
+    await stream(connection);
+  } catch (error) {
+    if (failure) {
+      throw new Error('Session keep-alive failed: ' + failure.message);
+    }
+    if (!stopped) {
+      throw error;
+    }
+  } finally {
+    clearInterval(keepAlive);
+    process.off('SIGINT', stop);
+    process.off('SIGTERM', stop);
+    closeConnection();
+    await authentication.signOut();
+  }
+}
+
+
+// Script entry point.
+run().catch(cliOptions.handleError);

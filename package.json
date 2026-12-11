@@ -36,7 +36,8 @@
   ],
   "bin": {
     "visense-authentication": "./bin/visense-authentication",
-    "visense-systeminfo": "./bin/visense-systeminfo"
+    "visense-systeminfo": "./bin/visense-systeminfo",
+    "visense-ws-diagnostics": "./bin/visense-ws-diagnostics"
   },
   "scripts": {
     "test": "qunit tests/ && tsd",

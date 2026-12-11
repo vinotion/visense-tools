@@ -129,3 +129,53 @@ Product name            : ViSense CrowdDynamics
 Service tag             : D34DB33F
 Connection status (ch0) : VIDEO_CONNECTED;Video connection established.
 ```
+
+### visense-ws-diagnostics
+
+Use `visense-ws-diagnostics` to load the system diagnostics (uptime, load averages, IP-address, thermal zones, NTP synchronization) from the diagnostics WebSocket API. It is an example of using the `WebSocketConnection` class.
+
+Each diagnostics packet is printed to stdout as a single line of JSON (the `Packet` object of the API message), which makes the output easy to process with other tools. Warnings and errors are printed to stderr.
+
+* Without `--live`, the history of the last `--days` days is loaded, after which the program signs out and exits.
+* With `--live`, the program keeps listening for new diagnostics packets after loading the history, until it is stopped with Ctrl+C. The session token is verified periodically to keep it valid.
+
+Note that a ViSense system records diagnostics every 6 hours (at 00:00, 06:00, 12:00 and 18:00 UTC), so one day holds about four packets, and in live mode it can take up to 6 hours before a new packet arrives.
+
+```text
+Usage: visense-ws-diagnostics [options]
+
+Print system diagnostics packets as JSON lines (one packet per line).
+
+Options:
+  -V, --version          output the version number
+  --ip <ip>              IP-address
+  --port <port>          Port number (default: 443)
+  --username <username>  Username
+  --password <password>  Password
+  --days <days>          Number of days of diagnostics history to load
+  --live                 Keep listening for new diagnostics data after loading
+                         the history (stop with Ctrl+C)
+  --timeout <ms>         HTTP request timeout in milliseconds (default: 1000)
+  --no-ssl               Disable usage of SSL; i.e. assume plain HTTP
+  --ca <file>            Trusted CA certificate (PEM) used to verify the system
+                         certificate
+  --insecure             Disable TLS certificate verification (NOT recommended)
+  -h, --help             display help for command
+```
+
+For example:
+
+```sh
+$ visense-ws-diagnostics --ip '192.168.0.100' --username 'admin' --password 'MyPassword' --days 1
+{"Id":"SystemDiagnostics","Type":"SystemDiagnosticsPacket","Timestamp":"2026-12-10T12:00:00.023Z","Meta":3,"Payload":{"Uptime":1107125,"LoadAverage1":1.37,"LoadAverage5":1.26,"LoadAverage15":1.21,"IpAddress":"192.168.0.100","ThermalZones":{"NumberOfThermalZones":2,"ThermalZones":[{"Description":"CPU-therm","Temperature":51,"IsEnabled":true},{"Description":"GPU-therm","Temperature":50,"IsEnabled":true}]},"IsNtpSynchronized":true}}
+{"Id":"SystemDiagnostics","Type":"SystemDiagnosticsPacket","Timestamp":"2026-12-10T18:00:00.012Z","Meta":3,"Payload":{"Uptime":1128725,"LoadAverage1":1.37,"LoadAverage5":1.26,"LoadAverage15":1.21,"IpAddress":"192.168.0.100","ThermalZones":{"NumberOfThermalZones":2,"ThermalZones":[{"Description":"CPU-therm","Temperature":51,"IsEnabled":true},{"Description":"GPU-therm","Temperature":50,"IsEnabled":true}]},"IsNtpSynchronized":true}}
+...
+```
+
+```sh
+$ visense-ws-diagnostics --ip '192.168.0.100' --username 'admin' --password 'MyPassword' --days 7 | jq -c '[.Timestamp, .Payload.ThermalZones.ThermalZones[0].Temperature]'
+["2026-12-04T12:00:00.036Z",51.5]
+["2026-12-04T18:00:00.023Z",50.5]
+["2026-12-05T00:00:00.005Z",49]
+...
+```
