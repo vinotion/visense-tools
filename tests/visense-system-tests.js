@@ -13,7 +13,7 @@ test('Factory function', (assert) => {
 
   assert.throws(() => {
     ViSenseSystem();
-  }, 'No parameters');
+  }, /socketAddress/, 'No parameters');
 
   assert.throws(() => {
     ViSenseSystem(1, true, 'dummy');

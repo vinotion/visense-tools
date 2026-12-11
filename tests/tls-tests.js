@@ -21,6 +21,7 @@ const CREDENTIALS = { username: 'dummy-user', password: 'dummy-password' };
 const TOKEN       = 'dummy-token';
 const UNTRUSTED   = /unable to verify|self[- ]signed/i;
 const MISMATCH    = /altnames/i;
+const HAS_IPV6    = Object.values(os.networkInterfaces()).flat().some((iface) => iface.address === '::1');
 
 
 /**
@@ -28,6 +29,7 @@ const MISMATCH    = /altnames/i;
  *  - ca:         test CA (not in the system trust store),
  *  - trusted:    signed by the test CA, SAN IP:127.0.0.1,
  *  - wrongIp:    signed by the test CA, SAN IP:127.0.0.2,
+ *  - ipv6:       signed by the test CA, SAN IP:::1,
  *  - selfSigned: self-signed leaf (CA:FALSE), SAN IP:127.0.0.1.
  */
 function generateCertificates(dir) {
@@ -43,7 +45,7 @@ function generateCertificates(dir) {
   openssl('x509', '-req', '-in', file('ca.csr'), '-signkey', file('ca.key'),
           '-set_serial', '1', '-days', '1', '-extfile', file('ca.ext'), '-out', file('ca.pem'));
 
-  for (const [name, ip, serial] of [['trusted', '127.0.0.1', '1'], ['wrongIp', '127.0.0.2', '2']]) {
+  for (const [name, ip, serial] of [['trusted', '127.0.0.1', '1'], ['wrongIp', '127.0.0.2', '2'], ['ipv6', '::1', '3']]) {
     csr(name);
     leafExt(name, ip);
     openssl('x509', '-req', '-in', file(name + '.csr'), '-CA', file('ca.pem'), '-CAkey', file('ca.key'),
@@ -65,6 +67,7 @@ function generateCertificates(dir) {
     ca:          read('ca.pem'),
     trusted:     { key: read('trusted.key'),    cert: read('trusted.pem') },
     wrongIp:     { key: read('wrongIp.key'),    cert: read('wrongIp.pem') },
+    ipv6:        { key: read('ipv6.key'),       cert: read('ipv6.pem') },
     selfSigned:  { key: read('selfSigned.key'), cert: read('selfSigned.pem') }
   };
 }
@@ -73,7 +76,7 @@ function generateCertificates(dir) {
 /**
  * Start a fake ViSense system (HTTP(S) + WebSocket) recording every request it receives.
  */
-async function startServer(credentials) {
+async function startServer(credentials, host = '127.0.0.1') {
   const requests = [];
   let redirectTarget = null;
 
@@ -101,12 +104,12 @@ async function startServer(credentials) {
   const wss = new WebSocketServer({ server });
   wss.on('connection', (socket, req) => requests.push({ url: req.url, token: req.headers['x-authentication-token'] }));
 
-  server.listen(0, '127.0.0.1');
+  server.listen(0, host);
   await once(server, 'listening');
 
   return {
     requests,
-    address: { ip: '127.0.0.1', port: server.address().port },
+    address: { ip: host, port: server.address().port },
     setRedirect(target) {
       redirectTarget = target;
     },
@@ -246,6 +249,10 @@ QUnit.module('TLS certificate verification', (hooks) => {
       selfSigned: await startServer(certs.selfSigned),
       plain:      await startServer(null)
     };
+    if (HAS_IPV6) {
+      servers.ipv6      = await startServer(certs.ipv6, '::1');
+      servers.plainIpv6 = await startServer(null, '::1');
+    }
   });
 
   hooks.after(async () => {
@@ -291,6 +298,18 @@ QUnit.module('TLS certificate verification', (hooks) => {
 
   test('Plain HTTP and WebSocket connections ignore tlsOptions when SSL is disabled', async (assert) => {
     await assertAllAccepted(assert, servers.plain, { ca: certs.ca }, false);
+  });
+
+  QUnit.test.if('IPv6 address: certificate issued by a custom CA is accepted', HAS_IPV6, async (assert) => {
+    await assertAllAccepted(assert, servers.ipv6, { ca: certs.ca });
+  });
+
+  QUnit.test.if('IPv6 address: untrusted certificate is refused by default', HAS_IPV6, async (assert) => {
+    await assertAllRejected(assert, servers.ipv6, undefined, UNTRUSTED);
+  });
+
+  QUnit.test.if('IPv6 address: plain HTTP and WebSocket connections', HAS_IPV6, async (assert) => {
+    await assertAllAccepted(assert, servers.plainIpv6, undefined, false);
   });
 
   test('HTTP redirects are not followed', async (assert) => {
