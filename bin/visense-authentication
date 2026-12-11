@@ -4,21 +4,22 @@
 
 const version = require('../package.json').version;
 
-const program        = require('commander').program,
-      Authentication = require('../lib/authentication.js'),
-      tlsUtils       = require('../lib/tls-options.js');
+const { program, Option } = require('commander'),
+      Authentication      = require('../lib/authentication.js'),
+      cliOptions          = require('../lib/cli-options.js'),
+      tlsUtils            = require('../lib/tls-options.js');
 
 
 // Define command-line arguments.
 program
   .version(version)
   .requiredOption('--ip <ip>', 'IP-address')
-  .option('--port <port>', 'Port number (default: 443)', '443')
-  .requiredOption('--command <SignIn|SignOut>', 'Authentication command to be executed.')
+  .option('--port <port>', 'Port number', cliOptions.parsePort, 443)
+  .addOption(new Option('--command <command>', 'Authentication command to be executed').choices(['SignIn', 'SignOut']).makeOptionMandatory())
   .option('--username <username>', 'Username (mandatory for command SignIn)')
   .option('--password <password>', 'Password (mandatory for command SignIn)')
   .option('--sessionToken <sessionToken>', 'Session token (mandatory for command SignOut)')
-  .option('--timeout <ms>', 'HTTP request timeout in milliseconds (default: 500)')
+  .option('--timeout <ms>', 'HTTP request timeout in milliseconds (default: 500)', cliOptions.parseTimeout)
   .option('--no-ssl', 'Disable usage of SSL; i.e. assume plain HTTP')
   .option('--ca <file>', 'Trusted CA certificate (PEM) used to verify the system certificate')
   .option('--insecure', 'Disable TLS certificate verification (NOT recommended)')
@@ -28,32 +29,18 @@ const options = program.opts();
 
 
 function checkCommandLineArguments() {
-  if (!/^(SignIn|SignOut)$/.test(options.command)) {
-    program.outputHelp({error: true});
-    throw new Error('Invalid command provided.');
-  }
-
-  if (  (options.command === 'SignIn')
-     && (  (typeof options.username === 'undefined')
-        || (typeof options.password === 'undefined'))) {
-    program.outputHelp({error: true});
-    throw new Error('Command-line arguments \'username\' and \'password\' mandatory for command SignIn.');
-  }
-
-  if (  (options.command === 'SignOut')
-     && (typeof options.sessionToken === 'undefined')) {
-    program.outputHelp({error: true});
-    throw new Error('Command-line argument \'sessionToken\' mandatory for command SignOut.');
-  }
-
-  if (  (typeof options.timeout !== 'undefined')
-     && (  !isFinite(Number(options.timeout))
-        || (Number(options.timeout) <= 0))) {
-    program.outputHelp({error: true});
-    throw new Error('Command-line argument \'timeout\' must be a positive number of milliseconds.');
-  }
-
   try {
+    if (  (options.command === 'SignIn')
+       && (  (typeof options.username === 'undefined')
+          || (typeof options.password === 'undefined'))) {
+      throw new Error('Command-line arguments \'username\' and \'password\' mandatory for command SignIn.');
+    }
+
+    if (  (options.command === 'SignOut')
+       && (typeof options.sessionToken === 'undefined')) {
+      throw new Error('Command-line argument \'sessionToken\' mandatory for command SignOut.');
+    }
+
     tlsUtils.checkCliTlsOptions(options);
   } catch (error) {
     program.outputHelp({error: true});
@@ -62,37 +49,28 @@ function checkCommandLineArguments() {
 }
 
 
-function handleError(error) {
-  console.error('\nError: ' + error.message);
-  process.exit(1);
-}
-
-
 // Script entry point.
 try {
   checkCommandLineArguments();
 
-  const timeout = (typeof options.timeout !== 'undefined') ? Number(options.timeout) : undefined;
-
-  let authentication = Authentication({ ip: options.ip, port: Number(options.port) }, options.ssl, timeout, tlsUtils.fromCliOptions(options));
+  const authentication = Authentication({ ip: options.ip, port: options.port }, options.ssl, options.timeout, tlsUtils.fromCliOptions(options));
 
   // Process authentication command
   switch (options.command) {
   case 'SignIn':
     authentication.signIn({ username: options.username, password: options.password }).then(() => {
-        console.log(authentication.getSessionToken());
-      }, (error) => {
-        handleError(error);
-      });
+      if (authentication.getSessionToken() === '') {
+        throw new Error('Sign in failed: no session token received.');
+      }
+      console.log(authentication.getSessionToken());
+    }).catch(cliOptions.handleError);
     break;
 
   case 'SignOut':
     authentication.setSessionToken(options.sessionToken);
-    authentication.signOut().then(null, (error) => {
-        handleError(error);
-      });
+    authentication.signOut().catch(cliOptions.handleError);
     break;
   }
 } catch (error) {
-  handleError(error);
+  cliOptions.handleError(error);
 }
